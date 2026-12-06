@@ -20,7 +20,7 @@ export function parseDoubaoAccountState(source, { checkedAt = new Date().toISOSt
   const normalized = lines.join(' ');
   // The visible Doubao panel renders the aggregate as:
   // "3,016 套餐 0 | 赠送 3,016". The separator is presentation, not a field.
-  const summary = normalized.match(/可用额度\s*([\d,]+)\s*套餐\s*([\d,]+)\s*(?:[|｜·]\s*)?赠送\s*([\d,]+)/);
+  const summary = normalized.match(/可用额度(?:\s*可用额度)*\s*([\d,]+)\s*套餐\s*([\d,]+)\s*(?:[|｜·]\s*)?赠送\s*([\d,]+)/);
   const packageName = lines.find(line => /^(标准套餐|加强套餐|基础套餐|专业套餐|超级套餐)$/.test(line)) || null;
   const giftEntries = [];
   for (let i = 0; i < lines.length; i++) {
