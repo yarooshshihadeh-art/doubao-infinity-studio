@@ -18,7 +18,9 @@ export function parseDoubaoAccountState(source, { checkedAt = new Date().toISOSt
   const text = typeof source === 'string' ? source.slice(0, 300_000) : '';
   const lines = text.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
   const normalized = lines.join(' ');
-  const summary = normalized.match(/可用额度\s*([\d,]+)\s*套餐\s*([\d,]+)\s*赠送\s*([\d,]+)/);
+  // The visible Doubao panel renders the aggregate as:
+  // "3,016 套餐 0 | 赠送 3,016". The separator is presentation, not a field.
+  const summary = normalized.match(/可用额度\s*([\d,]+)\s*套餐\s*([\d,]+)\s*(?:[|｜·]\s*)?赠送\s*([\d,]+)/);
   const packageName = lines.find(line => /^(标准套餐|加强套餐|基础套餐|专业套餐|超级套餐)$/.test(line)) || null;
   const giftEntries = [];
   for (let i = 0; i < lines.length; i++) {
@@ -53,6 +55,14 @@ export function parseDoubaoAccountState(source, { checkedAt = new Date().toISOSt
   const totalAvailable = amount(summary[1]);
   const packageRemaining = amount(summary[2]);
   const giftRemaining = amount(summary[3]);
+  if ([totalAvailable, packageRemaining, giftRemaining].some(value => value === null)
+    || packageRemaining + giftRemaining !== totalAvailable) {
+    return {
+      status: 'unavailable', loginStatus, planName: packageName,
+      checkedAt, source: 'doubao-visible-subscription-panel',
+      message: '额度汇总字段不完整或不一致；未显示推测数值。',
+    };
+  }
   return {
     status: 'available',
     loginStatus,
