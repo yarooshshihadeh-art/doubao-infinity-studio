@@ -24,6 +24,11 @@ jobs:
         run: npm ci
       - name: Install Electron runtime
         run: npm run setup:desktop
+      - name: Install FFmpeg
+        shell: pwsh
+        run: |
+          choco install ffmpeg --no-progress -y
+          ffmpeg -version
       - name: Static checks
         run: npm run check
       - name: Unit and integration tests
