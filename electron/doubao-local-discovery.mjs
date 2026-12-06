@@ -31,7 +31,7 @@ async function readDoubaoTargetText(target) {
       socket.send(JSON.stringify({
         id: 1,
         method: 'Runtime.evaluate',
-        params: { expression: 'Array.from(document.querySelectorAll(\'[role="dialog"],[aria-modal="true"]\')).filter(el => el.getClientRects().length && /可用额度|订阅与额度管理|豆包号|登录豆包|手机号登录|扫码登录/.test(el.innerText || "")).map(el => (el.innerText || "").slice(0, 30000)).join("\\n").slice(0, 60000)', returnByValue: true, awaitPromise: false },
+        params: { expression: 'Array.from(document.querySelectorAll(\'[role="dialog"],[aria-modal="true"],[class*="modal"],[class*="Modal"],[class*="dialog"],[class*="Dialog"]\')).filter(el => el.getClientRects().length && /可用额度|订阅与额度管理|豆包号|登录豆包|手机号登录|扫码登录/.test(el.innerText || "")).map(el => (el.innerText || "").slice(0, 30000)).join("\\n").slice(0, 60000)', returnByValue: true, awaitPromise: false },
       }));
     }, { once: true });
     socket.addEventListener('message', event => {
