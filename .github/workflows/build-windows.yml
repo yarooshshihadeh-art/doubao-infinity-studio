@@ -1,0 +1,89 @@
+name: Windows x64 Portable
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: windows-portable-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout integration repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Import pinned Open Workbench source baseline
+        shell: pwsh
+        run: |
+          $source = Join-Path $env:RUNNER_TEMP 'open-workbench'
+          $bootstrapWorkflow = Join-Path $env:RUNNER_TEMP 'build-windows.yml'
+          Copy-Item '.github/workflows/build-windows.yml' $bootstrapWorkflow
+          git clone --depth 1 --branch v0.3.2 https://github.com/zhujiu-python/open-workbench.git $source
+          if (-not (Test-Path (Join-Path $source 'LICENSE'))) { throw 'Upstream MIT LICENSE is missing.' }
+          if (-not (Test-Path (Join-Path $source 'package-lock.json'))) { throw 'Pinned source has no package-lock.json.' }
+          Get-ChildItem $source -Force | Where-Object { $_.Name -ne '.git' } | ForEach-Object {
+            Copy-Item $_.FullName '.' -Recurse -Force
+          }
+          New-Item -ItemType Directory -Force '.github/workflows' | Out-Null
+          Copy-Item $bootstrapWorkflow '.github/workflows/build-windows.yml' -Force
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A
+          git diff --cached --quiet
+          if ($LASTEXITCODE -ne 0) {
+            git commit -m 'Import Open Workbench v0.3.2 MIT source baseline'
+            git push origin HEAD:main
+          } else {
+            Write-Host 'Pinned upstream source already matches repository contents.'
+          }
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Static source validation
+        run: npm run check
+
+      - name: Run automated tests
+        run: npm test
+
+      - name: Package Windows x64 portable directory
+        run: npm run package:win
+
+      - name: Inspect packaged application
+        run: node scripts/package-smoke.mjs --inspect-only
+
+      - name: Generate SHA-256
+        shell: pwsh
+        run: |
+          $exe = 'dist/OpenWorkbench-win32-x64/OpenWorkbench.exe'
+          if (-not (Test-Path $exe)) { throw "Packaged executable not found: $exe" }
+          Get-ChildItem 'dist/OpenWorkbench-win32-x64' -Recurse -File |
+            Get-FileHash -Algorithm SHA256 |
+            ForEach-Object { "$($_.Hash)  $($_.Path)" } |
+            Set-Content 'dist/SHA256SUMS.txt'
+
+      - name: Upload Windows x64 portable build
+        uses: actions/upload-artifact@v4
+        with:
+          name: Doubao-Infinity-Studio-Windows-x64-Portable
+          path: |
+            dist/OpenWorkbench-win32-x64/**
+            dist/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 14
