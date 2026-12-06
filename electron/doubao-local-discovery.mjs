@@ -32,17 +32,24 @@ async function readDoubaoTargetText(target) {
   if (!isTrustedDoubaoPageUrl(target.url)) {
     throw new Error('Untrusted Doubao page origin.');
   }
+  const targetUrl = new URL(target.url);
   const socketUrl = new URL(target.webSocketDebuggerUrl);
   if (socketUrl.protocol !== 'ws:' || !['127.0.0.1', 'localhost', '::1'].includes(socketUrl.hostname) || socketUrl.port !== '9222') throw new Error('Untrusted local CDP endpoint.');
   if (typeof WebSocket !== 'function') throw new Error('WebSocket is unavailable.');
+  // The quota detail is a dedicated, trusted iframe target in Doubao Work 2.39.21.
+  // Read only that quota page's visible body text; never read chat-page body text.
+  const isQuotaTarget = targetUrl.pathname === '/member/quota-balance-detail';
+  const expression = isQuotaTarget
+    ? 'String(document.body?.innerText || "").slice(0, 60000)'
+    : 'Array.from(document.querySelectorAll(\'[role="dialog"],[aria-modal="true"],[class*="modal"],[class*="Modal"],[class*="dialog"],[class*="Dialog"]\')).filter(el => el.getClientRects().length && /可用额度|订阅与额度管理|豆包号|登录豆包|手机号登录|扫码登录/.test(el.innerText || "")).map(el => (el.innerText || "").slice(0, 30000)).join("\\n").slice(0, 60000)';
   const socket = new WebSocket(socketUrl.href);
   const response = await new Promise((resolve, reject) => {
-    const timer = setTimeout(() => { try { socket.close(); } catch {} reject(new Error('CDP timeout')); }, 2500);
+    const timer = setTimeout(() => { try { socket.close(); } catch {} reject(new Error('CDP timeout')); }, 3500);
     socket.addEventListener('open', () => {
       socket.send(JSON.stringify({
         id: 1,
         method: 'Runtime.evaluate',
-        params: { expression: 'Array.from(document.querySelectorAll(\'[role="dialog"],[aria-modal="true"],[class*="modal"],[class*="Modal"],[class*="dialog"],[class*="Dialog"]\')).filter(el => el.getClientRects().length && /可用额度|订阅与额度管理|豆包号|登录豆包|手机号登录|扫码登录/.test(el.innerText || "")).map(el => (el.innerText || "").slice(0, 30000)).join("\\n").slice(0, 60000)', returnByValue: true, awaitPromise: false },
+        params: { expression, returnByValue: true, awaitPromise: false },
       }));
     }, { once: true });
     socket.addEventListener('message', event => {
@@ -91,7 +98,14 @@ export function createDoubaoLocalDiscovery({
       if (typeof info.Browser !== 'string' || !info.Browser.startsWith('Chrome/')) return { available: false };
       const targetsResponse = await fetch('http://127.0.0.1:9222/json/list', { signal: AbortSignal.timeout(700) });
       const targets = targetsResponse.ok ? await targetsResponse.json() : [];
-      return { available: true, browser: info.Browser.slice(0, 80), pageCount: Array.isArray(targets) ? targets.filter(x => x && x.type === 'page').length : 0, targets: Array.isArray(targets) ? targets.filter(x => x && x.type === 'page' && typeof x.url === 'string' && typeof x.webSocketDebuggerUrl === 'string').slice(0, 30).map(x => ({ title: String(x.title || '').slice(0, 160), url: x.url.slice(0, 1000), webSocketDebuggerUrl: x.webSocketDebuggerUrl })) : [] };
+      const validTargets = Array.isArray(targets)
+        ? targets.filter(x => x && ['page', 'iframe'].includes(x.type)
+          && typeof x.url === 'string' && isTrustedDoubaoPageUrl(x.url)
+          && typeof x.webSocketDebuggerUrl === 'string')
+          .slice(0, 60)
+          .map(x => ({ type: x.type, title: String(x.title || '').slice(0, 160), url: x.url.slice(0, 1000), webSocketDebuggerUrl: x.webSocketDebuggerUrl }))
+        : [];
+      return { available: true, browser: info.Browser.slice(0, 80), pageCount: validTargets.filter(x => x.type === 'page').length, targets: validTargets };
     } catch { return { available: false }; }
   },
 } = {}) {
@@ -115,8 +129,11 @@ export function createDoubaoLocalDiscovery({
           let accountState = null;
           if (cdp.available && Array.isArray(cdp.targets)) {
             const target = cdp.targets.find(item => {
-              return isTrustedDoubaoPageUrl(item.url);
-            });
+              try {
+                return isTrustedDoubaoPageUrl(item.url)
+                  && new URL(item.url).pathname === '/member/quota-balance-detail';
+              } catch { return false; }
+            }) || cdp.targets.find(item => isTrustedDoubaoPageUrl(item.url));
             if (target) {
               try { accountState = parseDoubaoAccountState(await readPageText(target), { checkedAt: now().toISOString() }); }
               catch { accountState = { status: 'unavailable', loginStatus: 'unknown', checkedAt: now().toISOString(), message: '豆包页面已发现，但未能安全读取订阅额度页面。' }; }
