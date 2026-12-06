@@ -13,7 +13,7 @@ function normalizeProcesses(value) {
   if (!value) return [];
   const parsed = typeof value === 'string' ? JSON.parse(value) : value;
   const rows = Array.isArray(parsed) ? parsed : [parsed];
-  return rows.filter(row => Number.isSafeInteger(Number(row.pid)) && Number(row.pid) > 0
+  return rows.filter(row => row && typeof row === 'object' && Number.isSafeInteger(Number(row.pid)) && Number(row.pid) > 0
     && typeof row.process === 'string' && row.process.length <= 260)
     .map(row => ({ pid: Number(row.pid), process: row.process }));
 }
