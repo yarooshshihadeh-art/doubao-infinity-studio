@@ -28,8 +28,12 @@ jobs:
         run: npm run check
       - name: Unit and integration tests
         run: npm test
+      - name: Electron desktop runtime smoke test
+        run: npm run test:desktop
       - name: Package Windows x64 application
         run: npm run package:win
+      - name: Run packaged executable acceptance test
+        run: node scripts/package-smoke.mjs
       - name: Verify packaged executable
         shell: pwsh
         run: |
