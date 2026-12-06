@@ -375,3 +375,8 @@ dialog::backdrop { background:var(--color-overlay); }
 .local-doubao-dot.online { background:var(--color-success); box-shadow:0 0 0 3px color-mix(in oklch,var(--color-success) 18%,transparent); }
 .local-doubao-status { font-size:11px; color:var(--color-ink-2); }
 .local-doubao p { color:var(--color-muted); font-size:10px; line-height:1.45; overflow-wrap:anywhere; }
+
+.local-doubao-account { display:grid; gap:4px; padding:7px; border-radius:8px; background:var(--color-paper-2); font-size:11px; line-height:1.5; }
+.local-doubao-account strong { font-size:11px; }
+.local-doubao-gifts { display:grid; gap:3px; color:var(--color-ink-2); }
+.local-doubao-account small { color:var(--color-muted); font-size:10px; }
