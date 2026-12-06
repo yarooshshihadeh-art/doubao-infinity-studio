@@ -117,7 +117,7 @@ export function createDoubaoLocalDiscovery({
             status: processes.length ? 'running' : 'not-running',
             processes,
             checkedAt: now().toISOString(),
-            accountDiscovery: 'unsupported',
+            accountDiscovery: accountState?.status === 'available' ? 'visible-panel-only' : 'unsupported',
             profileAccess: 'not-attempted',
             cdp: { status: cdp.available ? 'available' : 'not-enabled', browser: cdp.browser || null, pageCount: cdp.pageCount ?? 0, port: 9222 },
             accountState,
