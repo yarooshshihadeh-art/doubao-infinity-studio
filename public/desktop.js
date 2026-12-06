@@ -34,7 +34,17 @@ function renderLocalDoubao(){
   const status=localDoubaoState.status==='checking'?'正在检测':found?'发现客户端':localDoubaoState.status==='not-running'?'未运行':localDoubaoState.status==='unsupported-platform'?'平台不支持':'检测失败';
   const cdp=localDoubaoState.cdp;
   const cdpLabel=cdp?.status==='available'?`CDP 已开启 · ${esc(cdp.browser||'Chromium')} · ${Number(cdp.pageCount)||0} 个页面`:found?'CDP 未开启':'等待客户端运行';
-  host.innerHTML=`<div class="local-doubao-heading"><span class="local-doubao-dot ${found?'online':''}"></span><strong>本机豆包客户端</strong><button type="button" data-action="scan-local-doubao">重新检测</button></div><span class="local-doubao-status">${esc(status)}</span><span class="local-doubao-status">${cdpLabel}</span><p>${esc(localDoubaoState.message||'')}</p>`;
+  const account=localDoubaoState.accountState;
+  const loginLabel=account?.loginStatus==='logged-in'?'已登录':account?.loginStatus==='logged-out'?'已退出登录':'登录状态未知';
+  const accountMarkup=account?.status==='available'?`
+    <div class="local-doubao-account">
+      <strong>${esc(account.planName||'套餐名称未识别')} · ${loginLabel}</strong>
+      <span>可用额度：${Number(account.totalAvailable).toLocaleString('en-US')}</span>
+      <span>套餐：${Number(account.packageRemaining).toLocaleString('en-US')} · 赠送：${Number(account.giftRemaining).toLocaleString('en-US')}</span>
+      ${account.giftEntries?.length?`<div class="local-doubao-gifts">${account.giftEntries.map(item=>`<span>赠送 · ${esc(item.expiresAtLabel||'到期时间未知')} · 已用 ${item.used}/${item.total}</span>`).join('')}</div>`:''}
+      ${account.giftDetailsComplete===false?'<small>赠送明细仅展示部分记录；总额度以页面汇总为准。</small>':''}
+    </div>` : account?.loginStatus==='logged-out'?'<strong>豆包账号：已退出登录</strong>':'';
+  host.innerHTML=`<div class="local-doubao-heading"><span class="local-doubao-dot ${found?'online':''}"></span><strong>本机豆包客户端</strong><button type="button" data-action="scan-local-doubao">重新检测</button></div><span class="local-doubao-status">${esc(status)}</span><span class="local-doubao-status">${cdpLabel}</span>${accountMarkup}<p>${esc(account?.message||localDoubaoState.message||'')}</p>`;
 }
 async function refreshLocalDoubao(force=false){
   localDoubaoState={...localDoubaoState,status:'checking',message:'正在检测本机豆包客户端…'};renderLocalDoubao();
