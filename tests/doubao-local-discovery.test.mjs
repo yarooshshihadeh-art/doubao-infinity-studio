@@ -16,7 +16,7 @@ test('local Doubao discovery only reports process presence and never claims acco
   assert.equal(first.profileAccess, 'not-attempted');
   assert.equal(first.cdp.status, 'available');
   assert.equal(first.cdp.pageCount, 2);
-  assert.match(first.message, /尚未读取账号身份/);
+  assert.match(first.message, /请打开「订阅与额度管理」页面/);
   assert.equal(JSON.stringify(first).includes('cookie'), false);
   const second = await service.scan();
   assert.deepEqual(second, first);
