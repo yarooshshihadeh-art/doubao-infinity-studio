@@ -316,7 +316,7 @@ export async function createWorkbenchServer({ dataDir = path.resolve(HERE,'../da
         }
         if(collection==='desktop') {
           if(method==='GET'&&key==='status')return json(response,desktop?.status?await desktop.status():{available:false});
-          if(method==='GET'&&key==='doubao-local'){if(!desktop?.discoverLocalDoubao)d.fail('本机豆包检测需要桌面版本。',409);return json(response,await desktop.discoverLocalDoubao());}
+          if(method==='GET'&&key==='doubao-local'){if(!desktop?.discoverLocalDoubao)d.fail('本机豆包检测需要桌面版本。',409);return json(response,await desktop.discoverLocalDoubao({force:target.searchParams.get('force')==='1'}));}
           if(method==='GET'&&key==='tabs'){if(!desktop?.tabs)d.fail('账号标签需要桌面版本。',409);return json(response,await desktop.tabs());}
           if(method==='GET'&&key==='accounts'&&sub==='import'&&subkey){if(!accountTransfer)d.fail('账号会话导入需要桌面版本。',409);return json(response,accountTransfer.status(subkey));}
           if(method==='POST'){
