@@ -32,6 +32,17 @@ export function createDoubaoLocalDiscovery({
     return stdout.trim();
   },
   now = () => new Date(),
+  probeCdp = async () => {
+    try {
+      const response = await fetch('http://127.0.0.1:9222/json/version', { signal: AbortSignal.timeout(700) });
+      if (!response.ok) return { available: false };
+      const info = await response.json();
+      if (typeof info.Browser !== 'string' || !info.Browser.startsWith('Chrome/')) return { available: false };
+      const targetsResponse = await fetch('http://127.0.0.1:9222/json/list', { signal: AbortSignal.timeout(700) });
+      const targets = targetsResponse.ok ? await targetsResponse.json() : [];
+      return { available: true, browser: info.Browser.slice(0, 80), pageCount: Array.isArray(targets) ? targets.filter(x => x && x.type === 'page').length : 0 };
+    } catch { return { available: false }; }
+  },
 } = {}) {
   let cached = null;
   let cachedAt = 0;
@@ -49,6 +60,7 @@ export function createDoubaoLocalDiscovery({
       pending = (async () => {
         try {
           const processes = normalizeProcesses(await runPowerShell(PROCESS_SCRIPT));
+          const cdp = processes.length ? await probeCdp() : { available: false };
           const result = {
             supported: true,
             status: processes.length ? 'running' : 'not-running',
@@ -56,9 +68,12 @@ export function createDoubaoLocalDiscovery({
             checkedAt: now().toISOString(),
             accountDiscovery: 'unsupported',
             profileAccess: 'not-attempted',
-            message: processes.length
-              ? '已发现豆包桌面客户端进程；客户端登录身份、套餐和额度尚无法通过受支持接口读取。'
-              : '未发现正在运行的豆包桌面客户端。此结果不代表本机未安装客户端。',
+            cdp: { status: cdp.available ? 'available' : 'not-enabled', browser: cdp.browser || null, pageCount: cdp.pageCount ?? 0, port: 9222 },
+            message: !processes.length
+              ? '未发现正在运行的豆包桌面客户端。此结果不代表本机未安装客户端。'
+              : cdp.available
+                ? '已发现豆包客户端及本机调试端口；尚未读取账号身份。下一步可在用户确认后接入只读页面检测。'
+                : '已发现豆包客户端，但未检测到本机调试端口。需完全退出客户端后，使用 --remote-debugging-port=9222 参数重新启动。不要添加 --remote-allow-origins=*。',
           };
           cached = result;
           cachedAt = Date.now();
