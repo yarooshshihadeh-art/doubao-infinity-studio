@@ -81,7 +81,7 @@ test('local Doubao discovery parses visible quota text from a trusted Doubao CDP
     platform: 'win32',
     runPowerShell: async () => JSON.stringify([{ pid: 1234, process: 'Doubao.exe' }]),
     probeCdp: async () => ({ available: true, browser: 'Chrome/147', pageCount: 1, targets: [{ url: 'https://www.doubao.com/settings', webSocketDebuggerUrl: 'ws://127.0.0.1:9222/devtools/page/1' }] }),
-    readPageText: async () => '豆包号：123\\n标准套餐\\n可用额度\\n3,016 套餐 0 赠送 3,016',
+    readPageText: async () => '豆包号：123\n标准套餐\n可用额度\n3,016 套餐 0 | 赠送 3,016',
   });
   const result = await service.scan();
   assert.equal(result.accountState.status, 'available');
