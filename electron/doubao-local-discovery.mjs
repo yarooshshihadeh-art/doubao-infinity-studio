@@ -16,9 +16,20 @@ ConvertTo-Json -InputObject $items -Compress
  * It deliberately avoids the page body so chat conversation text is never collected.
  * Cookies, storage, network requests, and authentication secrets are never queried.
  */
+const TRUSTED_DOUBAO_WORK_HOSTS = new Set(['doubaowork-chat', 'doubaowork-launcher', 'doubaowork-background']);
+
+function isTrustedDoubaoPageUrl(value) {
+  try {
+    const url = new URL(value);
+    if (url.protocol === 'https:') return url.hostname === 'doubao.com' || url.hostname.endsWith('.doubao.com');
+    return url.protocol === 'doubaowork:' && TRUSTED_DOUBAO_WORK_HOSTS.has(url.hostname.toLowerCase());
+  } catch {
+    return false;
+  }
+}
+
 async function readDoubaoTargetText(target) {
-  const url = new URL(target.url);
-  if (!(url.hostname === 'doubao.com' || url.hostname.endsWith('.doubao.com'))) {
+  if (!isTrustedDoubaoPageUrl(target.url)) {
     throw new Error('Untrusted Doubao page origin.');
   }
   const socketUrl = new URL(target.webSocketDebuggerUrl);
@@ -104,8 +115,7 @@ export function createDoubaoLocalDiscovery({
           let accountState = null;
           if (cdp.available && Array.isArray(cdp.targets)) {
             const target = cdp.targets.find(item => {
-              try { const host = new URL(item.url).hostname.toLowerCase(); return host === 'doubao.com' || host.endsWith('.doubao.com'); }
-              catch { return false; }
+              return isTrustedDoubaoPageUrl(item.url);
             });
             if (target) {
               try { accountState = parseDoubaoAccountState(await readPageText(target), { checkedAt: now().toISOString() }); }
