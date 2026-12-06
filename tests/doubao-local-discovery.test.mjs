@@ -23,6 +23,24 @@ test('local Doubao discovery only reports process presence and never claims acco
   assert.equal(calls, 1, 'cached scans should not repeatedly spawn PowerShell');
 });
 
+
+test('Windows process filter includes the installed DoubaoWork.exe desktop client', async () => {
+  let script = '';
+  const service = createDoubaoLocalDiscovery({
+    platform: 'win32',
+    runPowerShell: async value => {
+      script = value;
+      return JSON.stringify([{ pid: 62004, process: 'DoubaoWork.exe' }]);
+    },
+    probeCdp: async () => ({ available: false }),
+  });
+  const result = await service.scan();
+  assert.match(script, /doubaowork/i);
+  assert.match(script, /Doubao\(\?:Work\)\?/);
+  assert.equal(result.status, 'running');
+  assert.deepEqual(result.processes, [{ pid: 62004, process: 'DoubaoWork.exe' }]);
+});
+
 test('local Doubao discovery reports not-running without claiming the app is not installed', async () => {
   const service = createDoubaoLocalDiscovery({ platform: 'win32', runPowerShell: async () => '[]' });
   const result = await service.scan();
