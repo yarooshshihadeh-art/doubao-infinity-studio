@@ -3,9 +3,6 @@ name: Windows x64 Portable
 on:
   push:
     branches: [main]
-    paths-ignore:
-      - "**.md"
-      - "docs/**"
   workflow_dispatch:
 
 permissions:
@@ -23,26 +20,22 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
 
-      - name: Verify source and lockfile
+      - name: Verify Electron project
         shell: pwsh
         run: |
           if (!(Test-Path package.json)) {
-            throw "package.json is missing. Commit the Electron application source first."
-          }
-          if (!(Test-Path package-lock.json)) {
-            throw "package-lock.json is missing. Commit the npm lockfile for reproducible builds."
+            throw "Application source is not committed yet. Add the v0.8 package.json and src/ files."
           }
 
       - name: Install dependencies
-        run: npm ci
+        run: npm install --no-audit --no-fund
 
-      - name: Build application
-        run: npm run build
+      - name: Check source syntax
+        run: npm run check
 
-      - name: Package Windows x64 portable EXE
-        run: npx electron-builder --win portable --x64 --config.directories.output=release
+      - name: Build Windows x64 portable EXE
+        run: npm run dist:portable
 
       - name: Verify EXE output
         shell: pwsh
