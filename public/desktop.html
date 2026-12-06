@@ -27,6 +27,7 @@
       <div class="account-filters"><label class="sidebar-search"><span class="visually-hidden">搜索账号或备注</span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m15 15 5 5"/></svg><input id="account-search" type="search" placeholder="搜索账号或备注"></label><label><span class="visually-hidden">按分组筛选</span><select id="group-filter"><option value="all">全部分组</option></select></label></div>
       <div id="platform-filters" class="platform-filters" aria-label="平台筛选"></div>
       <div class="proxy-tools"><button data-action="proxy-pool">IP 池</button><button data-action="batch-proxy">批量设置代理</button></div>
+      <section id="local-doubao-state" class="local-doubao" aria-live="polite" aria-label="本机豆包客户端检测"><div class="local-doubao-heading"><span class="local-doubao-dot"></span><strong>本机豆包客户端</strong><button type="button" data-action="scan-local-doubao">重新检测</button></div><span class="local-doubao-status">正在检测</span><p>正在检查 Windows 本机进程…</p></section>
       <div id="accounts" class="accounts" role="list" aria-label="账号列表"><p class="sidebar-empty">正在读取账号…</p></div>
       <footer class="account-footer"><span id="account-count">0 个账号</span><div><button class="danger" data-action="batch-delete">批量删除</button><button data-action="import-accounts">导入</button><button data-action="backup" title="导出包含登录状态的完整账号备份">完整备份</button></div></footer>
     </aside>
