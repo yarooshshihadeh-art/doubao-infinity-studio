@@ -128,15 +128,40 @@ export function createDoubaoLocalDiscovery({
           const cdp = processes.length ? await probeCdp() : { available: false };
           let accountState = null;
           if (cdp.available && Array.isArray(cdp.targets)) {
-            const target = cdp.targets.find(item => {
+            const quotaTarget = cdp.targets.find(item => {
               try {
                 return isTrustedDoubaoPageUrl(item.url)
                   && new URL(item.url).pathname === '/member/quota-balance-detail';
               } catch { return false; }
-            }) || cdp.targets.find(item => isTrustedDoubaoPageUrl(item.url));
-            if (target) {
-              try { accountState = parseDoubaoAccountState(await readPageText(target), { checkedAt: now().toISOString() }); }
-              catch { accountState = { status: 'unavailable', loginStatus: 'unknown', checkedAt: now().toISOString(), message: '豆包页面已发现，但未能安全读取订阅额度页面。' }; }
+            });
+            const visibleAccountTargets = cdp.targets.filter(item => {
+              if (!isTrustedDoubaoPageUrl(item.url) || item === quotaTarget) return false;
+              try {
+                const url = new URL(item.url);
+                // Only inspect the visible account/settings dialog on the Doubao Work shell
+                // or its account-settings iframe. Never read chat page body text.
+                return (url.protocol === 'doubaowork:' && ['doubaowork-chat', 'doubaowork-launcher'].includes(url.hostname))
+                  || (url.protocol === 'https:' && url.hostname === 'www.doubao.com'
+                    && url.pathname === '/flow-account/setting-flow-pc');
+              } catch { return false; }
+            }).slice(0, 4);
+            if (quotaTarget) {
+              try {
+                const quotaText = await readPageText(quotaTarget);
+                const identityTexts = [];
+                for (const item of visibleAccountTargets) {
+                  try {
+                    const visibleDialogText = await readPageText(item);
+                    if (visibleDialogText) identityTexts.push(visibleDialogText);
+                  } catch { /* A closed or unavailable settings dialog is not a scan failure. */ }
+                }
+                accountState = parseDoubaoAccountState(
+                  [quotaText, ...identityTexts].filter(Boolean).join('\\n'),
+                  { checkedAt: now().toISOString() },
+                );
+              } catch {
+                accountState = { status: 'unavailable', loginStatus: 'unknown', checkedAt: now().toISOString(), message: '豆包页面已发现，但未能安全读取订阅额度页面。' };
+              }
             }
           }
           const result = {
