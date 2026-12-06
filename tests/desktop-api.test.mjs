@@ -89,3 +89,17 @@ test('Desktop API: real local FFmpeg renders a one-second uploaded still through
   await f.restart();assert.equal((await f.call('GET','/api/state')).data.assets.find(a=>a.id===finished.asset.id).url,finished.url);assert.equal((await fetch(f.url+finished.url)).status,200);
   t.diagnostic(`${status.data.version}; actual HTTP export 1280x720, 24fps, ${probe.format.duration}s, silent video`);
 });
+
+
+test('Desktop API: local Doubao discovery exposes process-only status and supports a forced scan',async t=>{
+  const calls=[];
+  const desktop={
+    discoverLocalDoubao:async({force=false}={})=>{calls.push(force);return{supported:true,status:'running',processes:[{pid:123,process:'Doubao.exe'}],accountDiscovery:'unsupported',profileAccess:'not-attempted'};},
+  };
+  const f=await fixture(t,desktop);
+  const normal=await f.call('GET','/api/desktop/doubao-local');
+  assert.equal(normal.status,200);assert.equal(normal.data.status,'running');
+  assert.equal(normal.data.accountDiscovery,'unsupported');
+  const forced=await fetch(f.url+'/api/desktop/doubao-local?force=1');
+  assert.equal(forced.status,200);assert.deepEqual(calls,[false,true]);
+});

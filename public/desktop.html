@@ -23,10 +23,11 @@
   </header>
   <div class="desktop-layout">
     <aside class="account-sidebar" aria-label="账号管理">
-      <div class="sidebar-heading"><div><span class="reference-eyebrow">ACCOUNT SPACE</span><h1>账号管理</h1></div><div><button class="subtle" data-action="import-accounts">导入</button><button class="add-button" data-action="add-account" aria-label="添加账号">＋</button></div></div>
+      <div class="sidebar-heading"><div><span class="reference-eyebrow">ACCOUNT SPACE</span><h1>账号管理</h1></div><div><button class="subtle" data-action="import-accounts">导入</button><button class="add-button" data-action="add-account" aria-label="手动添加账号" title="手动添加账号">＋</button></div></div>
       <div class="account-filters"><label class="sidebar-search"><span class="visually-hidden">搜索账号或备注</span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m15 15 5 5"/></svg><input id="account-search" type="search" placeholder="搜索账号或备注"></label><label><span class="visually-hidden">按分组筛选</span><select id="group-filter"><option value="all">全部分组</option></select></label></div>
       <div id="platform-filters" class="platform-filters" aria-label="平台筛选"></div>
       <div class="proxy-tools"><button data-action="proxy-pool">IP 池</button><button data-action="batch-proxy">批量设置代理</button></div>
+      <section id="local-doubao-state" class="local-doubao" aria-live="polite" aria-label="本机豆包客户端检测"><div class="local-doubao-heading"><span class="local-doubao-dot"></span><strong>本机豆包客户端</strong><button type="button" data-action="scan-local-doubao">重新检测</button></div><span class="local-doubao-status">正在检测</span><p>自动发现优先；手动添加仅作为备用入口。正在检查 Windows 本机进程…</p></section>
       <div id="accounts" class="accounts" role="list" aria-label="账号列表"><p class="sidebar-empty">正在读取账号…</p></div>
       <footer class="account-footer"><span id="account-count">0 个账号</span><div><button class="danger" data-action="batch-delete">批量删除</button><button data-action="import-accounts">导入</button><button data-action="backup" title="导出包含登录状态的完整账号备份">完整备份</button></div></footer>
     </aside>
@@ -34,7 +35,7 @@
       <div id="account-tabs" class="account-tabs" role="tablist" aria-label="已打开账号"><span class="tab-placeholder">尚未打开账号</span></div>
       <div class="browser-navigation"><button data-action="back" aria-label="网页后退" disabled>←</button><button data-action="forward" aria-label="网页前进" disabled>→</button><span id="page-address" class="page-address">请选择左侧账号开始工作</span><button data-action="reload" aria-label="刷新当前网页" disabled>↻</button></div>
       <section id="browser-slot" class="browser-slot" aria-label="内嵌账号网页区域">
-        <div id="browser-welcome" class="browser-welcome"><span class="welcome-orbit" aria-hidden="true"><span class="welcome-mark">豆</span></span><span class="reference-eyebrow">ONE DESK · MANY ACCOUNTS</span><h2>把每个创作账号<br>放在同一个工作台</h2><p>不同账号的 Cookie 与登录状态相互隔离。选择已有账号，或添加你的第一个账号。</p><button class="primary" data-action="add-account">添加账号 <span aria-hidden="true">→</span></button><div class="welcome-tools"><span>独立会话</span><i aria-hidden="true"></i><span>快捷切换</span></div></div>
+        <div id="browser-welcome" class="browser-welcome"><span class="welcome-orbit" aria-hidden="true"><span class="welcome-mark">豆</span></span><span class="reference-eyebrow">ONE DESK · MANY ACCOUNTS</span><h2>把每个创作账号<br>放在同一个工作台</h2><p>优先自动发现本机豆包官方客户端。其他平台或未开放自动发现的账号，可使用手动添加。</p><button class="subtle" data-action="add-account">手动添加账号 <span aria-hidden="true">→</span></button><div class="welcome-tools"><span>独立会话</span><i aria-hidden="true"></i><span>快捷切换</span></div></div>
         <div id="browser-error" class="browser-error" hidden><h2>页面加载失败</h2><p id="browser-error-message"></p><button data-action="reload">重新加载</button></div>
       </section>
       <footer class="browser-status"><span id="browser-state">正在连接桌面服务</span><span class="status-spacer"></span><span id="active-account-hint">未选择账号</span></footer>

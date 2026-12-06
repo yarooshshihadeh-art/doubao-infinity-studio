@@ -7,6 +7,7 @@ const defaults = {doubao:'https://www.doubao.com/chat/',jimeng:'https://jimeng.j
 const platformLabel = id=>platforms[id]||({chatgpt:'ChatGPT'})[id]||id;
 const avatar = id=>({doubao:'豆',jimeng:'梦',qianwen:'千',kimi:'K',dola:'D',lovart:'L',oiioii:'O',custom:'自'})[id]||platformLabel(id).slice(0,1);
 let state={accounts:[],settings:{}}, tabs={tabs:[],activeId:null}, platform='all', group='all', query='', selecting=false, menuAccount=null;
+let localDoubaoState={status:'checking',message:'正在检测本机豆包客户端…',processes:[]};
 const selection=new Set();
 const automationPending=new Map();
 const seenBrowserLoginMessages=new Set();
@@ -27,6 +28,31 @@ async function api(path,method='GET',data) {
 }
 function notice(message,type='info'){syncNoticeHost();const toast=document.createElement('div');toast.className='desktop-toast'+(type==='error'?' error':type==='ok'?' ok':'');toast.textContent=message;noticeRegion.append(toast);noticeRegion.hidden=false;setTimeout(()=>{toast.remove();noticeRegion.hidden=!noticeRegion.childElementCount;},3200);}
 function active(){return tabs.tabs.find(t=>t.id===tabs.activeId);}
+function renderLocalDoubao(){
+  const host=$('#local-doubao-state');if(!host)return;
+  const found=localDoubaoState.status==='running';
+  const status=localDoubaoState.status==='checking'?'正在检测':found?'发现客户端':localDoubaoState.status==='not-running'?'未运行':localDoubaoState.status==='unsupported-platform'?'平台不支持':'检测失败';
+  const cdp=localDoubaoState.cdp;
+  const cdpLabel=cdp?.status==='available'?`CDP 已开启 · ${esc(cdp.browser||'Chromium')} · ${Number(cdp.pageCount)||0} 个页面`:found?'CDP 未开启':'等待客户端运行';
+  const account=localDoubaoState.accountState;
+  const loginLabel=account?.loginStatus==='logged-in'?'已登录':account?.loginStatus==='logged-out'?'已退出登录':'登录状态未知';
+  const visibleAccountsMarkup=account?.visibleAccounts?.length?'<div class="local-doubao-gifts"><strong>发现账号：'+account.visibleAccounts.length+' 个</strong>'+account.visibleAccounts.map(item=>'<span>'+esc(item.nickname)+(item.selected?' · 当前选中':'')+'</span>').join('')+'</div>':'';
+  const accountMarkup=account?.status==='available'?`
+    <div class="local-doubao-account">
+      <strong>${esc(account.planName||'套餐名称未识别')} · ${loginLabel}</strong>
+      <span>可用额度：${Number(account.totalAvailable).toLocaleString('en-US')}</span>
+      <span>套餐：${Number(account.packageRemaining).toLocaleString('en-US')} · 赠送：${Number(account.giftRemaining).toLocaleString('en-US')}</span>
+      ${account.giftEntries?.length?`<div class="local-doubao-gifts">${account.giftEntries.map(item=>`<span>赠送 · ${esc(item.expiresAtLabel||'到期时间未知')} · 已用 ${item.used}/${item.total}</span>`).join('')}</div>`:''}
+      ${account.giftDetailsComplete===false?'<small>赠送明细仅展示部分记录；总额度以页面汇总为准。</small>':''}
+    </div>` : account?.loginStatus==='logged-out'?'<strong>豆包账号：已退出登录</strong>':'';
+  host.innerHTML=`<div class="local-doubao-heading"><span class="local-doubao-dot ${found?'online':''}"></span><strong>本机豆包客户端</strong><button type="button" data-action="scan-local-doubao">重新检测</button></div><span class="local-doubao-status">${esc(status)}</span><span class="local-doubao-status">${cdpLabel}</span>${visibleAccountsMarkup}${accountMarkup}<p>${esc(account?.message||localDoubaoState.message||'')}</p>`;
+}
+async function refreshLocalDoubao(force=false){
+  localDoubaoState={...localDoubaoState,status:'checking',message:'正在检测本机豆包客户端…'};renderLocalDoubao();
+  try{localDoubaoState=await api('/desktop/doubao-local'+(force?'?force=1':''));}
+  catch(error){localDoubaoState={status:'scan-error',message:error.message,processes:[]};}
+  renderLocalDoubao();
+}
 function groupOptions(){const groups=[...new Set(state.accounts.map(a=>a.group).filter(Boolean))];$('#group-filter').innerHTML='<option value="all">全部分组</option>'+groups.map(g=>`<option value="${esc(g)}" ${g===group?'selected':''}>${esc(g)}</option>`).join('');}
 function renderAccounts(){
   const focus=document.activeElement;const focusKey=$('#accounts').contains(focus)?['data-open','data-more','data-automation'].find(key=>focus.hasAttribute(key)):null;const focusValue=focusKey?focus.getAttribute(focusKey):null;
@@ -226,6 +252,7 @@ const actions={
     }finally{viewHidden=false;scheduleBounds();}
   },
   'import-accounts':importAccounts,
+  'scan-local-doubao':()=>refreshLocalDoubao(true),
 };
 document.addEventListener('click',async e=>{
   const b=e.target.closest('button');if(!b||b.disabled)return;
@@ -249,6 +276,7 @@ document.addEventListener('pointerdown',e=>{if(menuAccount&&!e.target.closest('.
 document.addEventListener('change',e=>{if(e.target.dataset.select){if(e.target.checked)selection.add(e.target.dataset.select);else selection.delete(e.target.dataset.select);renderAccounts();}});
 $('#account-search').oninput=e=>{query=e.target.value;renderAccounts();};$('#group-filter').onchange=e=>{group=e.target.value;renderAccounts();};
 $('#desktop-import').addEventListener('cancel',()=>{viewHidden=false;scheduleBounds();});
-try{await refresh();await pollTabs();$('#browser-state').textContent='就绪';}catch(e){$('#browser-state').textContent=e.message;notice('桌面服务未就绪，请从 OpenWorkbench.exe 启动。');}
+try{await refresh();await pollTabs();await refreshLocalDoubao();$('#browser-state').textContent='就绪';}catch(e){$('#browser-state').textContent=e.message;notice('桌面服务未就绪，请从 OpenWorkbench.exe 启动。');}
 setInterval(()=>{if(!dialog.open&&!closing)void pollTabs().catch(()=>{});},1000);
 setInterval(()=>{if(!dialog.open&&!closing)void refresh().catch(()=>{});},5000);
+setInterval(()=>{if(!dialog.open&&!closing)void refreshLocalDoubao().catch(()=>{});},10000);
