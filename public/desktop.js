@@ -36,6 +36,7 @@ function renderLocalDoubao(){
   const cdpLabel=cdp?.status==='available'?`CDP 已开启 · ${esc(cdp.browser||'Chromium')} · ${Number(cdp.pageCount)||0} 个页面`:found?'CDP 未开启':'等待客户端运行';
   const account=localDoubaoState.accountState;
   const loginLabel=account?.loginStatus==='logged-in'?'已登录':account?.loginStatus==='logged-out'?'已退出登录':'登录状态未知';
+  const visibleAccountsMarkup=account?.visibleAccounts?.length?'<div class="local-doubao-gifts"><strong>发现账号：'+account.visibleAccounts.length+' 个</strong>'+account.visibleAccounts.map(item=>'<span>'+esc(item.nickname)+(item.selected?' · 当前选中':'')+'</span>').join('')+'</div>':'';
   const accountMarkup=account?.status==='available'?`
     <div class="local-doubao-account">
       <strong>${esc(account.planName||'套餐名称未识别')} · ${loginLabel}</strong>
@@ -44,7 +45,7 @@ function renderLocalDoubao(){
       ${account.giftEntries?.length?`<div class="local-doubao-gifts">${account.giftEntries.map(item=>`<span>赠送 · ${esc(item.expiresAtLabel||'到期时间未知')} · 已用 ${item.used}/${item.total}</span>`).join('')}</div>`:''}
       ${account.giftDetailsComplete===false?'<small>赠送明细仅展示部分记录；总额度以页面汇总为准。</small>':''}
     </div>` : account?.loginStatus==='logged-out'?'<strong>豆包账号：已退出登录</strong>':'';
-  host.innerHTML=`<div class="local-doubao-heading"><span class="local-doubao-dot ${found?'online':''}"></span><strong>本机豆包客户端</strong><button type="button" data-action="scan-local-doubao">重新检测</button></div><span class="local-doubao-status">${esc(status)}</span><span class="local-doubao-status">${cdpLabel}</span>${accountMarkup}<p>${esc(account?.message||localDoubaoState.message||'')}</p>`;
+  host.innerHTML=`<div class="local-doubao-heading"><span class="local-doubao-dot ${found?'online':''}"></span><strong>本机豆包客户端</strong><button type="button" data-action="scan-local-doubao">重新检测</button></div><span class="local-doubao-status">${esc(status)}</span><span class="local-doubao-status">${cdpLabel}</span>${visibleAccountsMarkup}${accountMarkup}<p>${esc(account?.message||localDoubaoState.message||'')}</p>`;
 }
 async function refreshLocalDoubao(force=false){
   localDoubaoState={...localDoubaoState,status:'checking',message:'正在检测本机豆包客户端…'};renderLocalDoubao();
