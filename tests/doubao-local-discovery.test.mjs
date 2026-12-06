@@ -94,11 +94,11 @@ test('desktop UI prioritizes automatic discovery and polls every ten seconds', a
 });
 
 
-test('local Doubao discovery parses visible quota text from a trusted Doubao CDP page', async () => {
+test('local Doubao discovery parses visible quota text from the trusted DoubaoWork custom scheme', async () => {
   const service = createDoubaoLocalDiscovery({
     platform: 'win32',
     runPowerShell: async () => JSON.stringify([{ pid: 1234, process: 'Doubao.exe' }]),
-    probeCdp: async () => ({ available: true, browser: 'Chrome/147', pageCount: 1, targets: [{ url: 'https://www.doubao.com/settings', webSocketDebuggerUrl: 'ws://127.0.0.1:9222/devtools/page/1' }] }),
+    probeCdp: async () => ({ available: true, browser: 'Chrome/147', pageCount: 1, targets: [{ url: 'doubaowork://doubaowork-chat/chat', webSocketDebuggerUrl: 'ws://127.0.0.1:9222/devtools/page/1' }] }),
     readPageText: async () => '豆包号：123\n标准套餐\n可用额度\n3,016 套餐 0 | 赠送 3,016',
   });
   const result = await service.scan();
@@ -106,4 +106,19 @@ test('local Doubao discovery parses visible quota text from a trusted Doubao CDP
   assert.equal(result.accountState.planName, '标准套餐');
   assert.equal(result.accountState.giftRemaining, 3016);
   assert.equal(result.accountState.loginStatus, 'logged-in');
+});
+
+
+test('local Doubao discovery ignores untrusted custom-scheme hosts', async () => {
+  let reads = 0;
+  const service = createDoubaoLocalDiscovery({
+    platform: 'win32',
+    runPowerShell: async () => JSON.stringify([{ pid: 1234, process: 'DoubaoWork.exe' }]),
+    probeCdp: async () => ({ available: true, browser: 'Chrome/147', pageCount: 1, targets: [{ url: 'doubaowork://attacker-host/chat', webSocketDebuggerUrl: 'ws://127.0.0.1:9222/devtools/page/1' }] }),
+    readPageText: async () => { reads++; return '豆包号：123'; },
+  });
+  const result = await service.scan();
+  assert.equal(reads, 0);
+  assert.equal(result.accountState, null);
+  assert.equal(result.accountDiscovery, 'unsupported');
 });
