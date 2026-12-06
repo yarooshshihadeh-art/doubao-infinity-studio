@@ -12,9 +12,9 @@ ConvertTo-Json -InputObject $items -Compress
 
 
 /**
- * Reads rendered text from a Doubao page through the local CDP endpoint.
- * Only the visible page text is evaluated; cookies, storage, network requests,
- * conversation history APIs, and authentication secrets are never queried.
+ * Reads only visible account/settings dialogs from a Doubao page through local CDP.
+ * It deliberately avoids the page body so chat conversation text is never collected.
+ * Cookies, storage, network requests, and authentication secrets are never queried.
  */
 async function readDoubaoTargetText(target) {
   const url = new URL(target.url);
@@ -31,7 +31,7 @@ async function readDoubaoTargetText(target) {
       socket.send(JSON.stringify({
         id: 1,
         method: 'Runtime.evaluate',
-        params: { expression: 'document.body ? document.body.innerText.slice(0, 300000) : ""', returnByValue: true, awaitPromise: false },
+        params: { expression: 'Array.from(document.querySelectorAll(\'[role="dialog"],[aria-modal="true"]\')).filter(el => el.getClientRects().length && /可用额度|订阅与额度管理|豆包号|登录豆包|手机号登录|扫码登录/.test(el.innerText || "")).map(el => (el.innerText || "").slice(0, 30000)).join("\\n").slice(0, 60000)', returnByValue: true, awaitPromise: false },
       }));
     }, { once: true });
     socket.addEventListener('message', event => {
