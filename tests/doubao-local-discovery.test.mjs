@@ -67,12 +67,10 @@ test('local Doubao discovery reports a missing CDP port without attempting profi
 
 test('desktop UI prioritizes automatic discovery and polls every ten seconds', async () => {
   const { readFile } = await import('node:fs/promises');
-  const { fileURLToPath } = await import('node:url');
-  const root = new URL('../', import.meta.url);
   const html = await readFile(new URL('../public/desktop.html', import.meta.url), 'utf8');
   const js = await readFile(new URL('../public/desktop.js', import.meta.url), 'utf8');
   assert.match(html, /自动发现优先/);
   assert.match(html, /手动添加账号/);
   assert.match(js, /refreshLocalDoubao\(\);/);
-  assert.match(js, /refreshLocalDoubao\(\)\.catch\(\{\}\);\},10000\);/);
+  assert.ok(js.includes('setInterval(()=>{if(!dialog.open&&!closing)void refreshLocalDoubao().catch(()=>{});},10000);'));
 });
