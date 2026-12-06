@@ -1,0 +1,47 @@
+name: Doubao Infinity Studio Windows build
+
+on:
+  push:
+    branches: [feature/local-doubao-client-discovery]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows-x64:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Install Electron runtime
+        run: npm run setup:desktop
+      - name: Static checks
+        run: npm run check
+      - name: Unit and integration tests
+        run: npm test
+      - name: Package Windows x64 application
+        run: npm run package:win
+      - name: Verify packaged executable
+        shell: pwsh
+        run: |
+          $exe = "dist/OpenWorkbench-win32-x64/OpenWorkbench.exe"
+          if (!(Test-Path $exe)) { throw "Packaged executable not found: $exe" }
+          $item = Get-Item $exe
+          if ($item.Length -lt 10MB) { throw "Packaged executable is unexpectedly small." }
+          Write-Host "$($item.FullName) ($($item.Length) bytes)"
+      - name: Upload Windows x64 build
+        uses: actions/upload-artifact@v4
+        with:
+          name: doubao-infinity-studio-windows-x64
+          path: dist/OpenWorkbench-win32-x64/
+          if-no-files-found: error
+          retention-days: 14
