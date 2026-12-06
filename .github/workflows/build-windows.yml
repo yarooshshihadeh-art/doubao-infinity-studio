@@ -56,6 +56,28 @@ jobs:
       - name: Install locked dependencies
         run: npm ci
 
+      - name: Install Electron runtime binary
+        run: npm run setup:desktop
+
+      - name: Install FFmpeg for media integration tests
+        shell: pwsh
+        run: |
+          choco install ffmpeg --no-progress -y
+          $ffmpeg = Get-Command ffmpeg -ErrorAction SilentlyContinue
+          if (-not $ffmpeg) {
+            $candidate = 'C:\\ProgramData\\chocolatey\\bin\\ffmpeg.exe'
+            if (Test-Path $candidate) { $env:PATH = "$(Split-Path $candidate);$env:PATH" }
+          }
+          ffmpeg -version
+          ffprobe -version
+
+      - name: Verify native build prerequisites
+        shell: pwsh
+        run: |
+          if (-not (Test-Path 'node_modules/electron/dist/electron.exe')) { throw 'Electron runtime executable was not installed.' }
+          if (-not (Get-Command ffmpeg -ErrorAction SilentlyContinue)) { throw 'FFmpeg is not available on PATH.' }
+          Write-Host 'Electron and FFmpeg prerequisites are ready.'
+
       - name: Static source validation
         run: npm run check
 
