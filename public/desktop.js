@@ -268,4 +268,4 @@ $('#desktop-import').addEventListener('cancel',()=>{viewHidden=false;scheduleBou
 try{await refresh();await pollTabs();await refreshLocalDoubao();$('#browser-state').textContent='就绪';}catch(e){$('#browser-state').textContent=e.message;notice('桌面服务未就绪，请从 OpenWorkbench.exe 启动。');}
 setInterval(()=>{if(!dialog.open&&!closing)void pollTabs().catch(()=>{});},1000);
 setInterval(()=>{if(!dialog.open&&!closing)void refresh().catch(()=>{});},5000);
-setInterval(()=>{if(!dialog.open&&!closing)void refreshLocalDoubao().catch(()=>{});},8000);
+setInterval(()=>{if(!dialog.open&&!closing)void refreshLocalDoubao().catch(()=>{});},10000);
