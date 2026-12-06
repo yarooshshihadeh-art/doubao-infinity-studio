@@ -122,3 +122,31 @@ test('local Doubao discovery ignores untrusted custom-scheme hosts', async () =>
   assert.equal(result.accountState, null);
   assert.equal(result.accountDiscovery, 'unsupported');
 });
+
+
+test('local Doubao discovery prefers the visible quota-balance-detail iframe over the chat shell', async () => {
+  const readTargets = [];
+  const service = createDoubaoLocalDiscovery({
+    platform: 'win32',
+    runPowerShell: async () => JSON.stringify([{ pid: 62004, process: 'DoubaoWork.exe' }]),
+    probeCdp: async () => ({
+      available: true,
+      browser: 'Chrome/147.0.0.0',
+      pageCount: 2,
+      targets: [
+        { type: 'page', url: 'doubaowork://doubaowork-chat/chat', webSocketDebuggerUrl: 'ws://127.0.0.1:9222/devtools/page/chat' },
+        { type: 'iframe', url: 'https://www.doubao.com/member/quota-balance-detail?is_work=1', webSocketDebuggerUrl: 'ws://127.0.0.1:9222/devtools/page/quota' },
+      ],
+    }),
+    readPageText: async target => {
+      readTargets.push(target.url);
+      return '标准套餐\n可用额度\n3,016 套餐 0 赠送 3,016\n活动赠送额度\n12月15日 12:06 到期\n已用 184/200';
+    },
+  });
+  const result = await service.scan();
+  assert.equal(readTargets.length, 1);
+  assert.match(readTargets[0], /quota-balance-detail/);
+  assert.equal(result.accountState.status, 'available');
+  assert.equal(result.accountState.totalAvailable, 3016);
+  assert.equal(result.accountState.giftEntries.length, 1);
+});
