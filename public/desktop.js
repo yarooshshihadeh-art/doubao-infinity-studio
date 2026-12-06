@@ -239,6 +239,7 @@ const actions={
     }finally{viewHidden=false;scheduleBounds();}
   },
   'import-accounts':importAccounts,
+  'scan-local-doubao':()=>refreshLocalDoubao(true),
 };
 document.addEventListener('click',async e=>{
   const b=e.target.closest('button');if(!b||b.disabled)return;
@@ -246,7 +247,6 @@ document.addEventListener('click',async e=>{
     b.disabled=true;
     if(b.dataset.action)await actions[b.dataset.action]?.();
     else if(b.dataset.tool)await openTool(b.dataset.tool);
-    else if(b.dataset.action==='scan-local-doubao')await refreshLocalDoubao(true);
     else if(b.dataset.window)await api(`/desktop/window/${b.dataset.window}`,'POST',{});
     else if(b.dataset.open){await api(`/accounts/${b.dataset.open}/open`,'POST',{});await pollTabs();}
     else if(b.dataset.edit)await editAccount(b.dataset.edit);
