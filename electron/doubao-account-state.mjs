@@ -22,6 +22,22 @@ export function parseDoubaoAccountState(source, { checkedAt = new Date().toISOSt
   // "3,016 套餐 0 | 赠送 3,016". The separator is presentation, not a field.
   const summary = normalized.match(/可用额度(?:\s*可用额度)*\s*([\d,]+)\s*套餐\s*([\d,]+)\s*(?:[|｜·]\s*)?赠送\s*([\d,]+)/);
   const packageName = lines.map(line => line.match(/(?:^|\\s)(标准套餐|加强套餐|基础套餐|专业套餐|超级套餐)(?:\\s|$)/)?.[1]).find(Boolean) || null;
+  // Account names are read only from the visible account-management list.
+  // Doubao Work currently renders each account nickname twice in each row.
+  const addAccountIndex = lines.findIndex(line => /添加账号/.test(line));
+  const accountListLines = addAccountIndex >= 0 ? lines.slice(Math.max(0, addAccountIndex - 14), addAccountIndex) : [];
+  const ignoredAccountLabels = /^(搜索|账号管理|豆包飞书账号管理|个人资料|订阅与额度管理|标准套餐|加强套餐|基础套餐|专业套餐|超级套餐)$/;
+  const accountNameCounts = new Map();
+  for (const line of accountListLines) {
+    if (ignoredAccountLabels.test(line) || /豆包号|^[+\\d* -]+$/.test(line) || line.length > 40) continue;
+    accountNameCounts.set(line, (accountNameCounts.get(line) || 0) + 1);
+  }
+  const visibleAccounts = [...accountNameCounts.entries()]
+    .filter(([, count]) => count >= 2)
+    .map(([nickname]) => ({ nickname }));
+  const idLineIndex = lines.findIndex(line => /豆包号\\s*[:：]/.test(line));
+  const currentAccountName = idLineIndex > 0 ? lines[idLineIndex - 1] : null;
+  for (const account of visibleAccounts) account.selected = account.nickname === currentAccountName;
   const giftEntries = [];
   for (let i = 0; i < lines.length; i++) {
     if (!/活动赠送额度/.test(lines[i])) continue;
@@ -46,7 +62,7 @@ export function parseDoubaoAccountState(source, { checkedAt = new Date().toISOSt
 
   if (!summary) {
     return {
-      status: 'unavailable', loginStatus, planName: packageName,
+      status: 'unavailable', loginStatus, planName: packageName, visibleAccounts, currentAccountName,
       checkedAt, source: 'doubao-visible-subscription-panel',
       message: '未识别到可用额度摘要；请打开豆包「订阅与额度管理」页面后重新检测。',
     };
@@ -67,6 +83,8 @@ export function parseDoubaoAccountState(source, { checkedAt = new Date().toISOSt
     status: 'available',
     loginStatus,
     planName: packageName,
+    visibleAccounts,
+    currentAccountName,
     totalAvailable,
     packageRemaining,
     giftRemaining,
