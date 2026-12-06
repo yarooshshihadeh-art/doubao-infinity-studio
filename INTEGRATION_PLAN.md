@@ -28,3 +28,18 @@ The Windows workflow imports the pinned upstream source into this repository, pr
 - Uncertain submission states must not cause blind duplicate submissions.
 - Human verification, login, payment, membership, quota, and unknown dialogs remain user-controlled.
 - The Windows deliverable is a complete portable directory; the EXE is not distributed as a standalone file.
+
+
+## Local Doubao client discovery — implementation status
+
+The desktop app now has a Windows-only, read-only process-presence scanner exposed at `GET /api/desktop/doubao-local` and displayed in the account sidebar. It checks the Windows process table for the Doubao desktop executable and refreshes automatically; manual refresh bypasses the short cache.
+
+This is intentionally **not account discovery**. The scanner does not read Chromium profile databases, cookies, tokens, passwords, or private app storage. A running process does not prove a user is logged in. The current result therefore reports `accountDiscovery: unsupported` and `profileAccess: not-attempted`.
+
+The following requested capabilities remain blocked pending a supported local integration surface from the Doubao client or explicit documented API:
+- Resolve authenticated account identity and nickname from the official client.
+- Read subscription tier and remaining quota.
+- Detect logout for each official-client account.
+- Submit image, video, and audio jobs through the official client's existing authenticated session.
+
+The existing isolated Electron account sessions, generation drivers, queue, and canvas result handling remain unchanged. Do not label this process-presence scanner as a completed implementation of the six-point auto-account requirement.
