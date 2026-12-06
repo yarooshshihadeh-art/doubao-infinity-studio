@@ -32,7 +32,9 @@ function renderLocalDoubao(){
   const host=$('#local-doubao-state');if(!host)return;
   const found=localDoubaoState.status==='running';
   const status=localDoubaoState.status==='checking'?'正在检测':found?'发现客户端':localDoubaoState.status==='not-running'?'未运行':localDoubaoState.status==='unsupported-platform'?'平台不支持':'检测失败';
-  host.innerHTML=`<div class="local-doubao-heading"><span class="local-doubao-dot ${found?'online':''}"></span><strong>本机豆包客户端</strong><button type="button" data-action="scan-local-doubao">重新检测</button></div><span class="local-doubao-status">${esc(status)}</span><p>${esc(localDoubaoState.message||'')}</p>`;
+  const cdp=localDoubaoState.cdp;
+  const cdpLabel=cdp?.status==='available'?`CDP 已开启 · ${esc(cdp.browser||'Chromium')} · ${Number(cdp.pageCount)||0} 个页面`:found?'CDP 未开启':'等待客户端运行';
+  host.innerHTML=`<div class="local-doubao-heading"><span class="local-doubao-dot ${found?'online':''}"></span><strong>本机豆包客户端</strong><button type="button" data-action="scan-local-doubao">重新检测</button></div><span class="local-doubao-status">${esc(status)}</span><span class="local-doubao-status">${cdpLabel}</span><p>${esc(localDoubaoState.message||'')}</p>`;
 }
 async function refreshLocalDoubao(force=false){
   localDoubaoState={...localDoubaoState,status:'checking',message:'正在检测本机豆包客户端…'};renderLocalDoubao();
