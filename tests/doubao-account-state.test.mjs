@@ -56,3 +56,77 @@ test('rejects malformed usage rows and bounds the input size', () => {
   assert.equal(result.giftEntries.length, 0);
   assert.equal(result.loginStatus, 'logged-in');
 });
+
+
+test('parses the full 16-row Doubao Work 2.39.21 gift-credit panel without conflating package and gift balances', () => {
+  const fullPanel = `可用额度
+可用额度
+3,016
+套餐 0
+赠送 3,016
+套餐
+赠送
+活动赠送额度
+12月15日 12:06 到期
+已用 184/200
+活动赠送额度
+12月18日 18:16 到期
+已用 0/200
+活动赠送额度
+12月21日 17:31 到期
+已用 0/200
+活动赠送额度
+12月23日 21:59 到期
+已用 0/400
+活动赠送额度
+12月24日 21:20 到期
+已用 0/200
+活动赠送额度
+12月27日 21:24 到期
+已用 0/200
+活动赠送额度
+12月28日 11:46 到期
+已用 0/200
+活动赠送额度
+12月30日 18:34 到期
+已用 0/400
+活动赠送额度
+12月31日 18:19 到期
+已用 0/200
+活动赠送额度
+2027年1月1日 19:25 到期
+已用 0/200
+活动赠送额度
+2027年1月2日 19:26 到期
+已用 0/200
+活动赠送额度
+2027年1月3日 13:10 到期
+已用 0/200
+活动赠送额度
+2027年1月4日 00:08 到期
+已用 0/200
+活动赠送额度
+2027年1月5日 13:47 到期
+已用 0/200
+活动赠送额度
+12月7日 17:54 到期
+已用 200/200
+活动赠送额度
+12月14日 18:22 到期
+已用 200/200
+仅展示未到期的额度。`;
+  const result = parseDoubaoAccountState(fullPanel, { checkedAt: '2026-12-06T06:00:00.000Z' });
+  assert.equal(result.status, 'available');
+  assert.equal(result.totalAvailable, 3016);
+  assert.equal(result.packageRemaining, 0);
+  assert.equal(result.giftRemaining, 3016);
+  assert.equal(result.giftEntries.length, 16);
+  assert.equal(result.giftDetailsComplete, true);
+  assert.equal(result.giftEntries.reduce((sum, row) => sum + row.remaining, 0), 3016);
+  assert.deepEqual(result.giftEntries.at(-1), {
+    expiresAtLabel: '12月14日 18:22',
+    used: 200,
+    total: 200,
+    remaining: 0,
+  });
+});
