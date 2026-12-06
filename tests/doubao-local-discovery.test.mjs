@@ -7,13 +7,16 @@ test('local Doubao discovery only reports process presence and never claims acco
   const service = createDoubaoLocalDiscovery({
     platform: 'win32',
     runPowerShell: async () => { calls++; return JSON.stringify([{ pid: 1234, process: 'Doubao.exe' }]); },
+    probeCdp: async () => ({ available: true, browser: 'Chrome/147.0.0.0', pageCount: 2 }),
   });
   const first = await service.scan();
   assert.equal(first.status, 'running');
   assert.deepEqual(first.processes, [{ pid: 1234, process: 'Doubao.exe' }]);
   assert.equal(first.accountDiscovery, 'unsupported');
   assert.equal(first.profileAccess, 'not-attempted');
-  assert.match(first.message, /尚无法/);
+  assert.equal(first.cdp.status, 'available');
+  assert.equal(first.cdp.pageCount, 2);
+  assert.match(first.message, /尚未读取账号身份/);
   assert.equal(JSON.stringify(first).includes('cookie'), false);
   const second = await service.scan();
   assert.deepEqual(second, first);
@@ -43,4 +46,20 @@ test('local process normalization rejects malformed rows and supports one proces
   assert.deepEqual(normalizeDoubaoProcesses(JSON.stringify({ pid: '45', process: '豆包.exe' })), [{ pid: 45, process: '豆包.exe' }]);
   assert.deepEqual(normalizeDoubaoProcesses([{ pid: 0, process: 'x' }, { pid: 1, process: 'y'.repeat(261) }, null]), []);
   assert.deepEqual(normalizeDoubaoProcesses(''), []);
+});
+
+
+test('local Doubao discovery reports a missing CDP port without attempting profile access', async () => {
+  const service = createDoubaoLocalDiscovery({
+    platform: 'win32',
+    runPowerShell: async () => JSON.stringify([{ pid: 1234, process: 'Doubao.exe' }]),
+    probeCdp: async () => ({ available: false }),
+  });
+  const result = await service.scan();
+  assert.equal(result.status, 'running');
+  assert.equal(result.cdp.status, 'not-enabled');
+  assert.equal(result.cdp.port, 9222);
+  assert.equal(result.profileAccess, 'not-attempted');
+  assert.match(result.message, /remote-debugging-port=9222/);
+  assert.match(result.message, /不要添加 --remote-allow-origins/);
 });
