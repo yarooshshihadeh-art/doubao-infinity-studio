@@ -1,5 +1,6 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
+import { parseDoubaoAccountState } from './doubao-account-state.mjs';
 
 const execFileAsync = promisify(execFile);
 const PROCESS_SCRIPT = String.raw`
@@ -8,6 +9,42 @@ $items = @(Get-CimInstance Win32_Process -ErrorAction Stop |
   ForEach-Object { [PSCustomObject]@{ pid = [int]$_.ProcessId; process = [string]$_.Name } })
 ConvertTo-Json -InputObject $items -Compress
 `;
+
+
+/**
+ * Reads rendered text from a Doubao page through the local CDP endpoint.
+ * Only the visible page text is evaluated; cookies, storage, network requests,
+ * conversation history APIs, and authentication secrets are never queried.
+ */
+async function readDoubaoTargetText(target) {
+  const url = new URL(target.url);
+  if (!(url.hostname === 'doubao.com' || url.hostname.endsWith('.doubao.com'))) {
+    throw new Error('Untrusted Doubao page origin.');
+  }
+  if (typeof WebSocket !== 'function') throw new Error('WebSocket is unavailable.');
+  const socket = new WebSocket(target.webSocketDebuggerUrl);
+  const response = await new Promise((resolve, reject) => {
+    const timer = setTimeout(() => { try { socket.close(); } catch {} reject(new Error('CDP timeout')); }, 2500);
+    socket.addEventListener('open', () => {
+      socket.send(JSON.stringify({
+        id: 1,
+        method: 'Runtime.evaluate',
+        params: { expression: 'document.body ? document.body.innerText.slice(0, 300000) : ""', returnByValue: true, awaitPromise: false },
+      }));
+    }, { once: true });
+    socket.addEventListener('message', event => {
+      let message;
+      try { message = JSON.parse(String(event.data)); } catch { return; }
+      if (message.id !== 1) return;
+      clearTimeout(timer);
+      if (message.error) reject(new Error('CDP evaluation failed'));
+      else resolve(message.result?.result?.value || '');
+      try { socket.close(); } catch {}
+    });
+    socket.addEventListener('error', () => { clearTimeout(timer); reject(new Error('CDP connection failed')); }, { once: true });
+  });
+  return typeof response === 'string' ? response : '';
+}
 
 function normalizeProcesses(value) {
   if (!value) return [];
@@ -32,6 +69,7 @@ export function createDoubaoLocalDiscovery({
     return stdout.trim();
   },
   now = () => new Date(),
+  readPageText = target => readDoubaoTargetText(target),
   probeCdp = async () => {
     try {
       const response = await fetch('http://127.0.0.1:9222/json/version', { signal: AbortSignal.timeout(700) });
@@ -40,7 +78,7 @@ export function createDoubaoLocalDiscovery({
       if (typeof info.Browser !== 'string' || !info.Browser.startsWith('Chrome/')) return { available: false };
       const targetsResponse = await fetch('http://127.0.0.1:9222/json/list', { signal: AbortSignal.timeout(700) });
       const targets = targetsResponse.ok ? await targetsResponse.json() : [];
-      return { available: true, browser: info.Browser.slice(0, 80), pageCount: Array.isArray(targets) ? targets.filter(x => x && x.type === 'page').length : 0 };
+      return { available: true, browser: info.Browser.slice(0, 80), pageCount: Array.isArray(targets) ? targets.filter(x => x && x.type === 'page').length : 0, targets: Array.isArray(targets) ? targets.filter(x => x && x.type === 'page' && typeof x.url === 'string' && typeof x.webSocketDebuggerUrl === 'string').slice(0, 30).map(x => ({ title: String(x.title || '').slice(0, 160), url: x.url.slice(0, 1000), webSocketDebuggerUrl: x.webSocketDebuggerUrl })) : [] };
     } catch { return { available: false }; }
   },
 } = {}) {
@@ -61,6 +99,17 @@ export function createDoubaoLocalDiscovery({
         try {
           const processes = normalizeProcesses(await runPowerShell(PROCESS_SCRIPT));
           const cdp = processes.length ? await probeCdp() : { available: false };
+          let accountState = null;
+          if (cdp.available && Array.isArray(cdp.targets)) {
+            const target = cdp.targets.find(item => {
+              try { const host = new URL(item.url).hostname.toLowerCase(); return host === 'doubao.com' || host.endsWith('.doubao.com'); }
+              catch { return false; }
+            });
+            if (target) {
+              try { accountState = parseDoubaoAccountState(await readPageText(target), { checkedAt: now().toISOString() }); }
+              catch { accountState = { status: 'unavailable', loginStatus: 'unknown', checkedAt: now().toISOString(), message: '豆包页面已发现，但未能安全读取订阅额度页面。' }; }
+            }
+          }
           const result = {
             supported: true,
             status: processes.length ? 'running' : 'not-running',
@@ -69,10 +118,11 @@ export function createDoubaoLocalDiscovery({
             accountDiscovery: 'unsupported',
             profileAccess: 'not-attempted',
             cdp: { status: cdp.available ? 'available' : 'not-enabled', browser: cdp.browser || null, pageCount: cdp.pageCount ?? 0, port: 9222 },
+            accountState,
             message: !processes.length
               ? '未发现正在运行的豆包桌面客户端。此结果不代表本机未安装客户端。'
               : cdp.available
-                ? '已发现豆包客户端及本机调试端口；尚未读取账号身份。下一步可在用户确认后接入只读页面检测。'
+                ? accountState?.status === 'available' ? '已发现豆包客户端，并读取到订阅额度页面。' : '已发现豆包客户端及本机调试端口；请打开「订阅与额度管理」页面后重新检测。'
                 : '已发现豆包客户端，但未检测到本机调试端口。需完全退出客户端后，使用 --remote-debugging-port=9222 参数重新启动。不要添加 --remote-allow-origins=*。',
           };
           cached = result;
