@@ -28,6 +28,7 @@ import { dolaIdentityExpression,DOLA_CHAT_URL } from './dola-browser-login-trans
 import { DOLA_AUTH_INTENT_CHANNEL,shouldOpenDolaBrowserLogin } from './dola-auth-popup.mjs';
 import {createDoubaoOriginalVideo} from './doubao-original-video.mjs';
 import {createAccountActivity} from './account-activity.mjs';
+import { createDoubaoLocalDiscovery } from './doubao-local-discovery.mjs';
 
 export function isWebURL(value) {
   try { return ['http:', 'https:'].includes(new URL(value).protocol); }
@@ -73,6 +74,7 @@ export function protectWorkspace(window, origin, { showWindows = true, openExter
 
 /** Each account is one cached native view inside the main workspace. */
 export function createDesktopManager({ dataDir, showWindows = true, onDownload, getAccounts=()=>[], downloadDirectory, onDownloadDirectoryChanged, onRestartRequest,dolaBrowserLoginFactory=createDolaBrowserLogin } = {}) {
+  const doubaoLocalDiscovery = createDoubaoLocalDiscovery();
   const records = new Map(), children = new Set(), tools = new Map(), configuredSessions = new Set(), notices = [],remoteOwners=new WeakMap(),toolCloseGuards=new Map();
   const accountGuards=new Set(),guardContext=new AsyncLocalStorage(),proxyPlans=new Map();let canvasMedia,accountStateUpdates,accountStateAccounts=getAccounts;
   const restoreLocks=new Set(),browserLoginStates=new Map(),authIntents=new WeakMap();let browserLoginService,managerClosePromise;
@@ -464,6 +466,7 @@ export function createDesktopManager({ dataDir, showWindows = true, onDownload, 
       return{maximized:!workspace.isDestroyed()&&workspace.isMaximized()};
     },
     status:()=>({available:true,dataDirectory:dataDir,downloadDirectory:downloadsDirectory,openAccounts:[...records.keys()],notices:[...notices],embedded:true,view:{visible:Boolean(attachedId),bounds:attachedId?records.get(attachedId)?.view.getBounds():null},...tabs()}),
+    discoverLocalDoubao:options=>doubaoLocalDiscovery.scan(options),
     revealData:async()=>{await mkdir(dataDir,{recursive:true});const error=await shell.openPath(dataDir);if(error)throw new Error(error);return{opened:true};},
     revealDownloads:async()=>{await mkdir(downloadsDirectory,{recursive:true});const error=await shell.openPath(downloadsDirectory);if(error)throw new Error(error);return{opened:true};},
     getView:id=>records.get(id)?.view,
