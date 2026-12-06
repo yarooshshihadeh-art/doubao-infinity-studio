@@ -150,3 +150,35 @@ test('local Doubao discovery prefers the visible quota-balance-detail iframe ove
   assert.equal(result.accountState.totalAvailable, 3016);
   assert.equal(result.accountState.giftEntries.length, 1);
 });
+
+
+test('local Doubao discovery combines quota iframe with visible account settings dialog only', async () => {
+  const reads = [];
+  const service = createDoubaoLocalDiscovery({
+    platform: 'win32',
+    runPowerShell: async () => JSON.stringify([{ pid: 62004, process: 'DoubaoWork.exe' }]),
+    probeCdp: async () => ({
+      available: true,
+      browser: 'Chrome/147.0.0.0',
+      pageCount: 2,
+      targets: [
+        { type: 'page', url: 'doubaowork://doubaowork-chat/chat', webSocketDebuggerUrl: 'ws://127.0.0.1:9222/devtools/page/chat' },
+        { type: 'iframe', url: 'https://www.doubao.com/member/quota-balance-detail?is_work=1', webSocketDebuggerUrl: 'ws://127.0.0.1:9222/devtools/page/quota' },
+      ],
+    }),
+    readPageText: async target => {
+      reads.push(target.url);
+      if (target.url.includes('quota-balance-detail')) {
+        return '可用额度\\n3,016 套餐 0 赠送 3,016\\n活动赠送额度\\n12月15日 12:06 到期\\n已用 184/200';
+      }
+      return '小张不脏\\n豆包号：965584760\\n账号管理\\n标准套餐';
+    },
+  });
+  const result = await service.scan();
+  assert.equal(reads.length, 2);
+  assert.match(reads[0], /quota-balance-detail/);
+  assert.equal(result.accountState.status, 'available');
+  assert.equal(result.accountState.planName, '标准套餐');
+  assert.equal(result.accountState.loginStatus, 'logged-in');
+  assert.equal(result.accountState.totalAvailable, 3016);
+});
