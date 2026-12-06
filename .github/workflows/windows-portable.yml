@@ -13,41 +13,51 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
-      - name: Checkout source
+      - name: Checkout source package
         uses: actions/checkout@v4
+
+      - name: Extract v0.8 source archive
+        shell: pwsh
+        run: |
+          $archive = "Doubao-Infinity-Studio-v0.8-Windows-Portable-Builder.zip"
+          if (!(Test-Path $archive)) {
+            throw "Upload $archive to the repository root first."
+          }
+          Expand-Archive -LiteralPath $archive -DestinationPath ".build-source" -Force
+          $project = ".build-source/Doubao-Infinity-Studio-v0.8"
+          if (!(Test-Path "$project/package.json")) {
+            throw "The archive does not contain the expected v0.8 Electron project."
+          }
+          "PROJECT_DIR=$project" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 22
 
-      - name: Verify Electron project
-        shell: pwsh
-        run: |
-          if (!(Test-Path package.json)) {
-            throw "Application source is not committed yet. Add the v0.8 package.json and src/ files."
-          }
-
       - name: Install dependencies
+        working-directory: ${{ env.PROJECT_DIR }}
         run: npm install --no-audit --no-fund
 
-      - name: Check source syntax
+      - name: Check application source
+        working-directory: ${{ env.PROJECT_DIR }}
         run: npm run check
 
       - name: Build Windows x64 portable EXE
+        working-directory: ${{ env.PROJECT_DIR }}
         run: npm run dist:portable
 
       - name: Verify EXE output
         shell: pwsh
         run: |
-          $exe = Get-ChildItem -Path release -Filter *.exe -File -ErrorAction SilentlyContinue
-          if (!$exe) { throw "No portable EXE was produced in release/." }
+          $exe = Get-ChildItem -Path "${{ env.PROJECT_DIR }}/release" -Filter *.exe -File -ErrorAction SilentlyContinue
+          if (!$exe) { throw "No portable EXE was produced." }
           $exe | ForEach-Object { Write-Host "$($_.FullName) ($($_.Length) bytes)" }
 
       - name: Upload portable EXE
         uses: actions/upload-artifact@v4
         with:
           name: doubao-infinity-studio-windows-x64-portable
-          path: release/*.exe
+          path: ${{ env.PROJECT_DIR }}/release/*.exe
           if-no-files-found: error
           retention-days: 14
