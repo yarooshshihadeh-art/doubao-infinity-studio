@@ -130,3 +130,29 @@ test('parses the full 16-row Doubao Work 2.39.21 gift-credit panel without confl
     remaining: 0,
   });
 });
+
+
+test('parses visible account manager names and marks the current account from the visible account id header', () => {
+  const text = `可用额度
+3,016 套餐 0 赠送 3,016
+豆包飞书账号管理
+搜索
+小张不胜
+豆包号：965584760
+账号管理
+小张不胜
+标准套餐
+张庆
+张庆
+添加账号
+个人资料
+手机号
+`;
+  const result = parseDoubaoAccountState(text);
+  assert.equal(result.planName, '标准套餐');
+  assert.equal(result.currentAccountName, '小张不胜');
+  assert.deepEqual(result.visibleAccounts, [
+    { nickname: '小张不胜', selected: true },
+    { nickname: '张庆', selected: false },
+  ]);
+});
