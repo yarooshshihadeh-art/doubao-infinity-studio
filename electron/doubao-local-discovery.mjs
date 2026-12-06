@@ -5,7 +5,7 @@ import { parseDoubaoAccountState } from './doubao-account-state.mjs';
 const execFileAsync = promisify(execFile);
 const PROCESS_SCRIPT = String.raw`
 $items = @(Get-CimInstance Win32_Process -ErrorAction Stop |
-  Where-Object { $_.Name -match '(?i)^doubao(?:ai)?\.exe$|豆包\.exe' -or $_.ExecutablePath -match '(?i)\\Doubao\\|\\豆包\\' } |
+  Where-Object { $_.Name -match '(?i)^(?:doubao(?:ai)?|doubaowork)\.exe$|豆包\.exe' -or $_.ExecutablePath -match '(?i)\\Doubao(?:Work)?\\|\\豆包\\' } |
   ForEach-Object { [PSCustomObject]@{ pid = [int]$_.ProcessId; process = [string]$_.Name } })
 ConvertTo-Json -InputObject $items -Compress
 `;
