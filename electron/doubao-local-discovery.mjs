@@ -21,8 +21,10 @@ async function readDoubaoTargetText(target) {
   if (!(url.hostname === 'doubao.com' || url.hostname.endsWith('.doubao.com'))) {
     throw new Error('Untrusted Doubao page origin.');
   }
+  const socketUrl = new URL(target.webSocketDebuggerUrl);
+  if (socketUrl.protocol !== 'ws:' || !['127.0.0.1', 'localhost', '::1'].includes(socketUrl.hostname) || socketUrl.port !== '9222') throw new Error('Untrusted local CDP endpoint.');
   if (typeof WebSocket !== 'function') throw new Error('WebSocket is unavailable.');
-  const socket = new WebSocket(target.webSocketDebuggerUrl);
+  const socket = new WebSocket(socketUrl.href);
   const response = await new Promise((resolve, reject) => {
     const timer = setTimeout(() => { try { socket.close(); } catch {} reject(new Error('CDP timeout')); }, 2500);
     socket.addEventListener('open', () => {
